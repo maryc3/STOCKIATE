@@ -5,13 +5,18 @@ import model.Categoria;
 import model.Producto;
 import model.Proveedor;
 import observer.AlertaObserver;
+import observer.Observer;
+import observer.RegistroCambioStockObserver;
 import repository.ProductoRepository;
 
 public class ProductoService {
 
     private final ProductoRepository repositorio;
-    // un solo observer de alertas, compartido por todos los productos
+
+    // Observadores compartidos por todos los productos.
     private final AlertaObserver alertas = new AlertaObserver();
+    private final RegistroCambioStockObserver registroCambios =
+            new RegistroCambioStockObserver();
 
     public ProductoService(ProductoRepository repositorio) {
         this.repositorio = repositorio;
@@ -32,19 +37,33 @@ public class ProductoService {
                 categoria, proveedor, cantidadInicial, stockMinimo);
 
         producto.getStock().agregarObserver(alertas);
+        producto.getStock().agregarObserver(registroCambios);
+
         repositorio.registrar(producto);
         return producto;
     }
 
     public List<Producto> listarProductos() {
-        return repositorio.listarTodos();
+        List<Producto> productos = repositorio.listarTodos();
+
+        for (Producto producto : productos) {
+            producto.getStock().agregarObserver(alertas);
+            producto.getStock().agregarObserver(registroCambios);
+        }
+
+        return productos;
     }
 
     public Producto obtenerPorNombre(String nombre) {
         Producto producto = repositorio.buscarPorNombre(nombre == null ? "" : nombre);
+
         if (producto == null) {
             throw new IllegalArgumentException("No existe un producto con ese nombre.");
         }
+
+        producto.getStock().agregarObserver(alertas);
+        producto.getStock().agregarObserver(registroCambios);
+
         return producto;
     }
 
